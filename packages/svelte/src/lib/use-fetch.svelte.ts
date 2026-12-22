@@ -1,4 +1,5 @@
 import { defu } from 'defu';
+import { untrack } from 'svelte';
 
 export type LoadingState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -44,11 +45,14 @@ export function createReactiveApi<T extends ApiResponse>(
 	let latest: Promise<void> = Promise.resolve();
 
 	$effect(() => {
-		if (!options.watch || !activated) {
-			return;
-		}
+		if (!activated) return;
 
-		run();
+		if (options.watch) {
+			run();
+		} else if (fetchId === 0) {
+			// Initial fetch only: untracked, so later state changes don't refetch.
+			untrack(run);
+		}
 	});
 
 	/**

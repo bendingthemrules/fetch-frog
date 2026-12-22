@@ -206,11 +206,53 @@ describe('createReactiveApi', () => {
 
 	testWithEffect('immediate: true should fetch on creation', async () => {
 		const spy = vi.fn(async () => ({ data: 'hello', error: null }));
-		const api = await createReactiveApi(spy, { immediate: true });
+		// not awaited: awaiting would start a fetch by itself
+		const api = createReactiveApi(spy, { immediate: true });
+
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		expect(spy).toHaveBeenCalledTimes(1);
-		expect(api.status).toBe('success');
+		expect(api.status).toBe<'success' | LoadingState>('success');
 		expect(api.data).toBe('hello');
+	});
+
+	testWithEffect('immediate: true should fetch on creation with watch: false', async () => {
+		const spy = vi.fn(async () => ({ data: 'hello', error: null }));
+		// not awaited: awaiting would start a fetch by itself
+		const api = createReactiveApi(spy, { watch: false });
+
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(spy).toHaveBeenCalledTimes(1);
+		expect(api.status).toBe<'success' | LoadingState>('success');
+		expect(api.data).toBe('hello');
+	});
+
+	testWithEffect('watch: false should not re-fetch when deps change', async () => {
+		let count = $state(1);
+
+		const spy = vi.fn(async () => ({ data: count, error: null }));
+		const api = createReactiveApi(() => spy(), { watch: false });
+
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(api.data).toBe(1);
+
+		count = 2;
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(spy).toHaveBeenCalledTimes(1);
+		expect(api.data).toBe(1);
+
+		await api.refresh();
+		flushSync();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(spy).toHaveBeenCalledTimes(2);
+		expect(api.data).toBe(2);
 	});
 
 	testWithEffect('immediate: true should re-fetch when watched deps change', async () => {
