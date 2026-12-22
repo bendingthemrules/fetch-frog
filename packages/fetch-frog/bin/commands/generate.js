@@ -1,41 +1,30 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import converter from 'swagger2openapi';
 import openapiTS, { astToString } from 'openapi-typescript';
-import { isUrl } from '../utils.js';
+import ts from 'typescript';
+import { loadAsOpenApi3, writeOutput } from '../utils.js';
+
+const BLOB = ts.factory.createTypeReferenceNode('Blob');
+const NULL = ts.factory.createLiteralTypeNode(ts.factory.createNull());
+
+/**
+ * Type binary fields as `Blob` (which also accepts `File`) instead of `string`.
+ * OpenAPI 3.0 marks them with `format`, 3.1 with `contentMediaType`.
+ * @param {any} schema
+ */
+function transformBinary(schema) {
+	const isBinary =
+		schema.format === 'binary' ||
+		(schema.contentMediaType === 'application/octet-stream' && !schema.contentEncoding);
+	if (!isBinary) return undefined;
+
+	const isNullable =
+		schema.nullable || (Array.isArray(schema.type) && schema.type.includes('null'));
+	return isNullable ? ts.factory.createUnionTypeNode([BLOB, NULL]) : BLOB;
+}
 
 /** @type {import('../types').Command} */
-export default async function (flags, positionals) {
-	if (positionals.length === 0) {
-		throw new Error('No input file or url specified');
-	}
+export default async function ({ input, output }) {
+	const schema = await loadAsOpenApi3(input);
+	const types = astToString(await openapiTS(schema, { transform: transformBinary }));
 
-	if (!flags.output) {
-		throw new Error('Output file is required');
-	}
-	if (!flags.output.endsWith('.ts')) {
-		throw new Error('Output file must be typescript');
-	}
-
-	const inputPath = positionals[0];
-	const outputPath = path.resolve(process.cwd(), flags.output);
-
-	/**
-	 * @type Partial<import("swagger2openapi").ConvertInputOptions>
-	 */
-	const converterOptions = {
-		targetVersion: '3.0.1'
-	};
-
-	console.info('Converting:', { inputPath });
-
-	const output = await (isUrl(inputPath)
-		? converter.convertUrl(inputPath, converterOptions)
-		: converter.convertFile(inputPath, converterOptions));
-
-	const ast = await openapiTS(output.openapi);
-	const types = astToString(ast);
-
-	console.info('Writing result to:', { outputPath });
-	fs.writeFileSync(outputPath, types, 'utf8');
+	writeOutput(output, types);
 }

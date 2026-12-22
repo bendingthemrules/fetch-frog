@@ -2,7 +2,7 @@
 	"name": "fetch-frog",
 	"version": "0.2.0",
 	"private": false,
-	"description": "Type safe api clients using OpenApi Spec",
+	"description": "Type safe API clients from your OpenAPI schemas",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/bendingthemrules/fetch-frog",

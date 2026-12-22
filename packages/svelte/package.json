@@ -1,6 +1,7 @@
 {
 	"name": "@fetch-frog/svelte",
 	"version": "0.1.0",
+	"description": "Svelte specific implementation of fetch-frog",
 	"keywords": [
 		"svelte"
 	],
