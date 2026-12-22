@@ -1,5 +1,27 @@
 # @fetch-frog/nuxt
 
+## 0.3.0
+
+### Minor Changes
+
+- 1222d0d: Add a `bodySerializer` option, per request or as a client default, with built-in `formdataSerializer`, `urlencodedSerializer` and `jsonSerializer`. The body stays typed against the schema and is only serialized right before the request is sent. In Nuxt the body is serialized inside a `computed`, so refs inside it still trigger a refetch.
+
+  The serializers skip `undefined`/`null` values (previously sent as the strings `"undefined"`/`"null"`), send dates as ISO strings (previously dropped), and key arrays of objects as `items[0].name` (previously sent as `"[object Object]"`). The deprecated `formdataBodySerializer` now uses the same rules.
+
+  `containsFileOrBlob` is now exported from `fetch-frog` as documented, and `@fetch-frog/nuxt` re-exports the serializers and `containsFileOrBlob`. The core `FetchClient` type drops an unused `PickKeys` type parameter.
+
+- 7dcd147: Re-export `createFetchClient`, the body serializers, `containsFileOrBlob` and the `Extract*` type helpers from `fetch-frog`, so it's no longer needed as a direct dependency.
+
+### Patch Changes
+
+- 7dcd147: Refs are now accepted inside optional objects, such as an optional `query` or `body`. They already worked at runtime but were rejected by the types.
+- Updated dependencies [1222d0d]
+- Updated dependencies [d85b732]
+- Updated dependencies [ee7a362]
+- Updated dependencies [97d0984]
+- Updated dependencies [ee7a362]
+  - fetch-frog@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

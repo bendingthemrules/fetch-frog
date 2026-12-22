@@ -1,6 +1,6 @@
 {
 	"name": "fetch-frog",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"private": false,
 	"description": "Type safe API clients from your OpenAPI schemas",
 	"repository": {
