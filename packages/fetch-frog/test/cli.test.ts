@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execSync, spawnSync } from 'node:child_process';
 import { expect, it, describe } from 'vitest';
@@ -149,6 +150,89 @@ describe('cli', () => {
 			} finally {
 				fs.rmSync(outputPath, { force: true });
 			}
+		});
+	});
+
+	describe('output', () => {
+		const binPath = path.resolve(import.meta.dirname, '../bin/script.js');
+
+		/** Run a command on a schema and return the file it wrote. */
+		function runWith(command: string, schema: object, file: string) {
+			const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fetch-frog-'));
+			try {
+				const input = path.join(dir, 'schema.json');
+				const output = path.join(dir, file);
+				fs.writeFileSync(input, JSON.stringify(schema));
+
+				const res = spawnSync('node', [binPath, command, input, '-o', output], {
+					encoding: 'utf8'
+				});
+				expect(res.stderr).toBe('');
+				return fs.readFileSync(output, 'utf8');
+			} finally {
+				fs.rmSync(dir, { recursive: true, force: true });
+			}
+		}
+
+		const schemaWith = (openapi: string, properties: object) => ({
+			openapi,
+			info: { title: 'test', version: '1' },
+			paths: {},
+			components: { schemas: { Upload: { type: 'object', properties } } }
+		});
+
+		it.each([
+			['generate', 'out.d.ts'],
+			['convert', 'out.json']
+		])('%s asks to create a missing output folder', (command, file) => {
+			const input = path.join(import.meta.dirname, 'openApi.v3.json');
+			const res = spawnSync('node', [binPath, command, input, '-o', `missing/folder/${file}`], {
+				encoding: 'utf8'
+			});
+
+			expect(res.status).toBe(1);
+			expect(res.stdout).toBe('');
+			expect(res.stderr).toBe(
+				'Error: Output folder "missing/folder" doesn\'t exist. Create it and try again.\n'
+			);
+			expect(fs.existsSync('missing')).toBe(false);
+		});
+
+		it('generate types OpenAPI 3.0 binary fields as Blob', () => {
+			const types = runWith(
+				'generate',
+				schemaWith('3.0.0', {
+					file: { type: 'string', format: 'binary' },
+					nullable: { type: 'string', format: 'binary', nullable: true },
+					list: { type: 'array', items: { type: 'string', format: 'binary' } },
+					text: { type: 'string' },
+					base64: { type: 'string', format: 'byte' }
+				}),
+				'out.d.ts'
+			);
+
+			expect(types).toContain('file?: Blob;');
+			expect(types).toContain('nullable?: Blob | null;');
+			expect(types).toContain('list?: Blob[];');
+			expect(types).toContain('text?: string;');
+			expect(types).toContain('base64?: string;');
+		});
+
+		it('generate types OpenAPI 3.1 binary fields as Blob', () => {
+			const contentMediaType = 'application/octet-stream';
+			const types = runWith(
+				'generate',
+				schemaWith('3.1.0', {
+					file: { type: 'string', contentMediaType },
+					nullable: { type: ['string', 'null'], contentMediaType },
+					base64: { type: 'string', contentMediaType, contentEncoding: 'base64' }
+				}),
+				'out.d.ts'
+			);
+
+			expect(types).toContain('file?: Blob;');
+			expect(types).toContain('nullable?: Blob | null;');
+			expect(types).toContain('base64?: string;');
 		});
 	});
 

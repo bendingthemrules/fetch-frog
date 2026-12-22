@@ -36,7 +36,7 @@ const commands = {
 		summary: 'Convert a Swagger 2.0 schema to OpenAPI 3.0.1',
 		usage: 'fetch-frog convert <input> -o <output.json>',
 		outputExtension: '.json',
-		details: 'OpenAPI 3 input is written out unchanged.',
+		details: 'OpenAPI 3 input keeps its version and is written as JSON.',
 		examples: ['fetch-frog convert swagger.yaml -o openapi.json']
 	}
 };
@@ -55,7 +55,7 @@ function mainHelp() {
 		.map(([name, c]) => `  ${name.padEnd(width)}  ${c.summary}`)
 		.join('\n');
 
-	return `fetch-frog - type safe API clients from OpenAPI schemas
+	return `fetch-frog - Type safe API clients from your OpenAPI schemas
 
 Usage:
   fetch-frog <command> <input> -o <output>
@@ -183,7 +183,14 @@ async function main(argv) {
 		throw new UsageError(`Output file must end in ${entry.outputExtension}`, command);
 	}
 
-	await entry.run({ input, output: path.resolve(process.cwd(), values.output) });
+	const output = path.resolve(process.cwd(), values.output);
+	if (!fs.existsSync(path.dirname(output))) {
+		throw new Error(
+			`Output folder "${path.dirname(values.output)}" doesn't exist. Create it and try again.`
+		);
+	}
+
+	await entry.run({ input, output });
 	return true;
 }
 

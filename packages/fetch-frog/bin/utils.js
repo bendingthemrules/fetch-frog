@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import converter from 'swagger2openapi';
 
 /**
@@ -11,11 +13,11 @@ export function isUrl(string) {
 
 /**
  * Read a schema from a file or URL and return it as OpenAPI 3.
- * Swagger 2.0 is converted to OpenAPI 3.0.1; OpenAPI 3 input passes through.
+ * Swagger 2.0 is converted to OpenAPI 3.0.1; OpenAPI 3 is left as is.
  * @param {string} input Path or http(s) URL to a JSON or YAML schema
  */
 export async function loadAsOpenApi3(input) {
-	console.info('Converting:', { inputPath: input });
+	console.info(`Reading ${input}`);
 
 	/** @type {Partial<import("swagger2openapi").ConvertInputOptions>} */
 	const options = { targetVersion: '3.0.1' };
@@ -25,4 +27,14 @@ export async function loadAsOpenApi3(input) {
 		: converter.convertFile(input, options));
 
 	return result.openapi;
+}
+
+/**
+ * Write a generated file and report where it went.
+ * @param {string} output Absolute path
+ * @param {string} content
+ */
+export function writeOutput(output, content) {
+	fs.writeFileSync(output, content, 'utf8');
+	console.info(`Wrote ${path.relative(process.cwd(), output)}`);
 }
