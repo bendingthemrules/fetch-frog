@@ -9,7 +9,7 @@
         <h1 align="center"><b>Fetch Frog</b></h1>
     </center>
     <center>
-        <p align="center">Type safe API clients using OpenAPI Specifications.</p>
+        <p align="center">Type safe API clients from your OpenAPI schemas</p>
     </center>
 </div>
 
@@ -21,36 +21,32 @@ pnpm add fetch-frog
 
 ## Usage
 
-### Generate types from an OpenAPI schema
+### Generating types
 
 ```bash
 npx fetch-frog generate schema.yaml -o schema.d.ts
-# or
-pnpm fetch-frog generate schema.yaml -o schema.d.ts
 ```
 
-The input can be a local file or a URL, in JSON or YAML, using OpenAPI 3.x or Swagger 2.0 (converted automatically). See [CLI tools](#cli-tools) for details.
+The input can be a file or URL, in JSON or YAML, using OpenAPI 3 or Swagger 2.0. See [CLI tools](#cli-tools) for details.
 
 ### Create a fetch client
 
 ```ts
 import { createFetchClient } from 'fetch-frog';
-import type { paths } from './schema'; // generated api types
+import type { paths } from './schema'; // generated types
 
 const apiClient = createFetchClient<paths>('https://petstore3.swagger.io/api/v3', {});
 
-const { data } = await apiClient('/pet/{petId}', {
-	path: {
-		petId: 'frog'
-	}
+const { data, error } = await apiClient('/pet/{petId}', {
+	path: { petId: 1 }
 });
-
-console.log(data);
 ```
+
+Requests are sent with [ofetch](https://github.com/unjs/ofetch), so you can use its options too.
 
 ## Request body serializers
 
-By default bodies are sent as JSON. For other formats, pass a `bodySerializer`. The `body` stays typed against your schema; it's only converted right before the request is sent.
+Bodies are sent as JSON by default. Pass a `bodySerializer` to send something else, the `body` stays typed against your schema.
 
 ```ts
 import { formdataSerializer } from 'fetch-frog';
@@ -77,7 +73,7 @@ const apiClient = createFetchClient<paths>(baseUrl, { bodySerializer: formdataSe
 | `urlencodedSerializer` | `URLSearchParams` | `application/x-www-form-urlencoded`                   |
 | `jsonSerializer`       | JSON string       | `application/json`                                    |
 
-`jsonSerializer` matches the default; use it to override a client-wide serializer for a single request.
+`jsonSerializer` is only needed to override a client-wide serializer for a single request.
 
 `formdataSerializer` and `urlencodedSerializer` flatten objects the same way:
 
@@ -89,11 +85,11 @@ const apiClient = createFetchClient<paths>(baseUrl, { bodySerializer: formdataSe
 | `{ at: new Date(0) }`       | `at=1970-01-01T00:00:00.000Z` |
 | `undefined` / `null` values | skipped                       |
 
-Files and Blobs are sent as-is with `formdataSerializer`. `urlencodedSerializer` throws if the body contains one.
+`formdataSerializer` sends Files and Blobs as is; `urlencodedSerializer` throws on them.
 
 ### Custom serializers
 
-A serializer is any function from the body to something `fetch` can send. It receives the operation's body type:
+A serializer is any function that turns the typed body into something `fetch` can send:
 
 ```ts
 await apiClient('/pet', {
@@ -117,16 +113,19 @@ await apiClient('/user/avatar', {
 });
 ```
 
-> `formdataBodySerializer` (called on the body directly) still works but is deprecated: it casts FormData to the object type, so hooks reading `options.body` get a FormData typed as a plain object. Use `bodySerializer: formdataSerializer` instead.
+> `formdataBodySerializer(body)` is deprecated. Use `bodySerializer: formdataSerializer` instead.
 
 ## Type helpers
 
-Type helpers are exported from `fetch-frog` to extract types from generated OpenAPI definitions:
+Use `ExtractBody`, `ExtractResponse`, `ExtractQueryParams` and `ExtractPathParams` to get types from your generated schema:
 
-- `ExtractResponse` - Extract the response type from a path
-- `ExtractBody` - Extract the request body type
-- `ExtractQueryParams` - Extract query parameters
-- `ExtractPathParams` - Extract path parameters
+```ts
+import type { ExtractBody } from 'fetch-frog';
+
+type CreatePetBody = ExtractBody<paths, '/pet', 'post'>;
+```
+
+See the [type helper examples](https://github.com/bendingthemrules/fetch-frog/tree/main/example#type-extraction-helpers) for the others.
 
 ## CLI tools
 
@@ -134,48 +133,47 @@ Type helpers are exported from `fetch-frog` to extract types from generated Open
 fetch-frog <command> <input> -o <output>
 ```
 
-- `<input>`: path or URL (`http://` / `https://`) to a JSON or YAML schema
-- `-o, --output` (required): output file, resolved relative to the current directory
-- `-i, --input`: the input, as an alternative to passing it as an argument
-- `-h, --help`: list the commands, or show details and examples for one (`fetch-frog generate --help`)
-- `-v, --version`: print the version
+- `<input>`: file or `http(s)` URL of a JSON or YAML schema
+- `-o, --output` (required): output file, relative to the current directory
+- `-i, --input`: alternative to passing `<input>` as an argument
+- `-h, --help`: show help, also per command (`fetch-frog generate --help`)
+- `-v, --version`: show the version number
 
-### Generate types
+### `generate`
 
-Generate TypeScript types using [openapi-typescript](https://openapi-ts.pages.dev). Swagger 2.0 input is converted to OpenAPI 3.0.1 first, so no separate `convert` step is needed. The output file must end in `.ts`.
-
-```bash
-fetch-frog generate v3.schema.json -o schema.d.ts
-fetch-frog generate "http://127.0.0.1:8000/api/v1/openapi.json" -o schema.d.ts
-```
-
-### Convert schema version
-
-Convert a Swagger 2.0 schema to OpenAPI 3.0.1. The output file must end in `.json`.
+Generates TypeScript types (`.ts`) with [openapi-typescript](https://openapi-ts.pages.dev). Swagger 2.0 is converted automatically, and binary fields are typed as `Blob`, so you can pass a `File`.
 
 ```bash
-fetch-frog convert v2.schema.yaml -o v3.schema.json
+fetch-frog generate schema.yaml -o schema.d.ts
+fetch-frog generate http://127.0.0.1:8000/openapi.json -o schema.d.ts
 ```
 
-### Running the CLI
+### `convert`
 
-- **npx / pnpm:** `npx fetch-frog generate …` or `pnpm fetch-frog generate …`
-- **npm scripts:** `npm run fetch-frog …` won't work, because `npm run` only runs scripts defined in `package.json`. Add a script instead:
+Converts a Swagger 2.0 schema to OpenAPI 3.0.1 (`.json`) with [swagger2openapi](https://github.com/Mermade/oas-kit).
 
-  ```json
-  {
-  	"scripts": {
-  		"generate:api": "fetch-frog generate http://127.0.0.1:8000/api/v1/openapi.json -o schema.d.ts"
-  	}
-  }
-  ```
+```bash
+fetch-frog convert swagger.yaml -o openapi.json
+```
 
-  Then run `npm run generate:api`. If you pass arguments through `npm run`, put them after `--` (`npm run generate:api -- …`), otherwise npm takes flags like `-o` for itself.
+### Running from a script
+
+`npm run fetch-frog` doesn't work, because `npm run` only runs scripts from your `package.json`. Add one:
+
+```json
+{
+	"scripts": {
+		"generate:api": "fetch-frog generate schema.yaml -o schema.d.ts"
+	}
+}
+```
+
+Put extra arguments after `--` (`npm run generate:api -- …`), otherwise npm takes flags like `-o` for itself.
 
 ## Framework integrations
 
-- **[Nuxt](https://github.com/bendingthemrules/fetch-frog/tree/main/packages/nuxt)** - SSR-ready reactive fetching with `useFetch` integration
-- **[Svelte](https://github.com/bendingthemrules/fetch-frog/tree/main/packages/svelte)** - SvelteKit optimized implementation
+- **[Nuxt](https://github.com/bendingthemrules/fetch-frog/tree/main/packages/nuxt)** - reactive, SSR-ready fetching built on `useFetch`
+- **[Svelte](https://github.com/bendingthemrules/fetch-frog/tree/main/packages/svelte)** - reactive fetching for Svelte 5 and SvelteKit
 
 ## Credits
 

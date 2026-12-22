@@ -1,8 +1,6 @@
 /**
  * Turns a typed request body into something `fetch` can send.
- *
- * The body stays fully typed until the moment the request is made, so
- * serializers can be passed as `bodySerializer` without casting.
+ * The body stays fully typed until the moment the request is made.
  */
 export type BodySerializer<Body = any> = (body: Body) => BodyInit;
 

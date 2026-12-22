@@ -36,8 +36,7 @@ export function createUseFetchClient<Paths, Lazy extends boolean = boolean>(
 
 		const { bodySerializer, ...merged } = defu(lazy ? { ...options, lazy } : options, defaults);
 
-		// Serialize inside a computed so a reactive body still triggers a refetch,
-		// and Nuxt builds its cache key from the serialized body.
+		// Computed, so a reactive body triggers a refetch and Nuxt keys its cache on the serialized body.
 		if (bodySerializer && merged.body !== undefined) {
 			const body = merged.body;
 			merged.body = computed(() => bodySerializer(unwrapDeep(body)));

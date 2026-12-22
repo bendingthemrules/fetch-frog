@@ -1,13 +1,30 @@
 # Fetch Frog Nuxt
 
-Nuxt specific implementation of [fetch-frog](https://github.com/bendingthemrules/fetch-frog).
+Reactive, SSR-ready [fetch-frog](https://github.com/bendingthemrules/fetch-frog) client built on Nuxt's `useFetch`. Requires Nuxt 4.6.1 or later.
 
-### Reactive fetching with SSR sync (Nuxt useFetch)
+## Install
+
+```bash
+pnpm add @fetch-frog/nuxt
+```
+
+Then generate types from your schema:
+
+```bash
+mkdir -p app/types/api
+npx fetch-frog generate schema.yaml -o app/types/api/v1.d.ts
+```
+
+To run the CLI from a `package.json` script, also install it with `pnpm add -D fetch-frog`.
+
+Everything you need can be imported from `@fetch-frog/nuxt`, including the helpers shown in the [fetch-frog README](https://github.com/bendingthemrules/fetch-frog/tree/main/packages/fetch-frog).
+
+## Usage
 
 ```ts
-// src/composables/apiClients.ts
+// app/composables/apiClients.ts
 import { createUseFetchClient } from '@fetch-frog/nuxt';
-import type { paths } from '~/types/api/v1'; // generated api types
+import type { paths } from '~/types/api/v1'; // generated types
 
 export const reactiveApiClient = createUseFetchClient<paths>(
 	'https://petstore3.swagger.io/api/v3',
@@ -16,23 +33,35 @@ export const reactiveApiClient = createUseFetchClient<paths>(
 ```
 
 ```ts
-// src/pages/index.vue
-import { reactiveApiClient } from '~/composables/apiClient';
+// app/pages/index.vue
+import { reactiveApiClient } from '~/composables/apiClients';
 
 const { data } = await reactiveApiClient('/pet/{petId}', {
-	path: {
-		petId: 'frog'
-	}
+	path: { petId: 1 }
 });
-
-console.log(data.value);
 ```
 
-<!-- TODO: recommend to use the basic client if you only need the data once, for example when posting a form -->
+## One-off requests
+
+For requests in event handlers, such as submitting a form, use the basic client. It returns plain data instead of refs:
+
+```ts
+import { createFetchClient } from '@fetch-frog/nuxt';
+import type { paths } from '~/types/api/v1';
+
+const apiClient = createFetchClient<paths>('https://petstore3.swagger.io/api/v3', {});
+
+async function onSubmit() {
+	const { data, error } = await apiClient('/pet', {
+		method: 'POST',
+		body: { name: 'frog', photoUrls: [] }
+	});
+}
+```
 
 ## Sending FormData and other formats
 
-Pass a `bodySerializer` to send something other than JSON. The body can contain refs; it's serialized inside a `computed`, so changing a ref re-sends the request with the new body.
+Pass a `bodySerializer` to send something other than JSON. The body can contain refs; changing one sends the request again.
 
 ```ts
 import { formdataSerializer } from '@fetch-frog/nuxt';
@@ -47,16 +76,15 @@ const { data } = await reactiveApiClient('/pet/{petId}/uploadImage', {
 });
 ```
 
-`formdataSerializer`, `urlencodedSerializer`, `jsonSerializer` and `containsFileOrBlob` are re-exported from `@fetch-frog/nuxt`, so you don't need `fetch-frog` as a direct dependency. A default can be set on the client with `createUseFetchClient(baseUrl, { bodySerializer })`. See the [fetch-frog README](https://github.com/bendingthemrules/fetch-frog/tree/main/packages/fetch-frog#request-body-serializers) for key formats.
+Set a default with `createUseFetchClient(baseUrl, { bodySerializer })`. See the [fetch-frog README](https://github.com/bendingthemrules/fetch-frog/tree/main/packages/fetch-frog#request-body-serializers) for the other serializers and key formats.
 
 ## Composable wrapper
 
-Because of how Nuxt/Vue work, if you want to pass default values from a store or plugin for example, you will need to wrap the create function in a function that returns the create function. You wouldn't have access to other composables / stores such as `useRuntimeConfig` otherwise.
+To use runtime config, a store or a plugin in your defaults, create the client inside a composable, because those aren't available at module level.
 
 ```ts
-// src/composables/apiClients.ts
-
-import { createUseFetchClient } from 'fetch-frog';
+// app/composables/apiClients.ts
+import { createUseFetchClient } from '@fetch-frog/nuxt';
 import type { paths } from '~/types/api/v1';
 
 export function createApiClient() {
@@ -64,29 +92,29 @@ export function createApiClient() {
 	const baseUrl = `${useRuntimeConfig().public.apiUrl}/api/v1`;
 
 	return createUseFetchClient<paths>(baseUrl, {
-		onRequest: async ({ options }) => {
-			options.headers = {
-				...options.headers,
-				Authorization: `Bearer ${user.value?.accessToken}`
-			};
+		onRequest: ({ options }) => {
+			const headers = new Headers(options.headers);
+
+			if (user.value) {
+				headers.set('Authorization', `Bearer ${user.value.accessToken}`);
+			}
+
+			options.headers = headers;
 		}
 	});
 }
 ```
 
 ```ts
-// src/pages/index.vue
+// app/pages/index.vue
+import { createApiClient } from '~/composables/apiClients';
 
 const apiClient = createApiClient();
 const { data } = await apiClient('/pet/{petId}', {
-	path: {
-		petId: 'frog'
-	}
+	path: { petId: 1 }
 });
 ```
 
 ## Development
 
-The package supports Nuxt 4.6.1 and up (`^4.6.1`). `pnpm test:types` type-checks the package against the Nuxt version in devDependencies via tsconfig.typecheck.json.
-
-`pnpm test` runs both the type-check and the unit tests.
+`pnpm test` runs the type-check, unit tests and end-to-end tests.

@@ -1,13 +1,11 @@
 # Example of generated files
 
-Examples from swagger petstore: https://petstore3.swagger.io/
+Generated from the [Swagger Petstore](https://petstore.swagger.io/) schema. To regenerate them, run from this folder:
 
-## Setup
-
-1. `cd example`
-2. Download swagger petstore example yaml, convert it to openapi v3.0.1 and generate types `petstore.d.ts`: `npx fetch-frog generate "https://petstore.swagger.io/v2/swagger.yaml" -o petstore.d.ts`
-
-If you only need to convert a `.yaml` or `.json` the schema to openapi v3.0.1, you can use `npx fetch-frog convert "https://petstore.swagger.io/v2/swagger.yaml" -o swagger.json`
+```bash
+npx fetch-frog convert https://petstore.swagger.io/v2/swagger.yaml -o swagger.json
+npx fetch-frog generate swagger.json -o petstore.d.ts
+```
 
 ## Type extraction helpers
 
@@ -33,7 +31,7 @@ type PetParams = ExtractPathParams<paths, "/pet/{petId}", "get">;
 // }
 ```
 
-ExtractResponse defaults to status 200 and 'application/json'. Pass a status code and content type as the fourth and fifth type parameters to pick another response:
+`ExtractResponse` defaults to status 200 and `application/json`. Pass a status code and content type to pick another response:
 
 ```ts
 // GET /pet/67321
